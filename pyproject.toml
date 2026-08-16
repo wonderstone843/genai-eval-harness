@@ -16,3 +16,8 @@ dependencies = [
 
 [project.scripts]
 genai-eval = "genai_eval.cli:main"
+
+# Without this, hatchling cannot infer the package location and
+# `pip install -e .` fails during editable metadata preparation.
+[tool.hatch.build.targets.wheel]
+packages = ["genai_eval"]

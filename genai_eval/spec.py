@@ -50,7 +50,8 @@ class BatchSpec:
             if not Path(r).exists():
                 warnings.append(f"reference not found, ignored: {r}")
                 continue
-            w, h = Image.open(r).size
+            with Image.open(r) as im:
+                w, h = im.size
             if max(w, h) < MIN_REFERENCE_PX:
                 warnings.append(
                     f"reference is only {w}x{h} ({Path(r).name}) — too small to judge "

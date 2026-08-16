@@ -16,15 +16,14 @@ MAX_DIMENSION = 2048         # longest side, in pixels
 
 def encode_image(image_path: str) -> str:
     """Return a base64-encoded JPEG of the image, downscaled if needed."""
-    img = Image.open(Path(image_path))
-
-    # Flatten transparency onto white so JPEG encoding is clean.
-    if img.mode == "RGBA":
-        bg = Image.new("RGB", img.size, (255, 255, 255))
-        bg.paste(img, mask=img.split()[3])
-        img = bg
-    elif img.mode != "RGB":
-        img = img.convert("RGB")
+    with Image.open(Path(image_path)) as src:
+        src.load()
+        # Flatten transparency onto white so JPEG encoding is clean.
+        if src.mode == "RGBA":
+            img = Image.new("RGB", src.size, (255, 255, 255))
+            img.paste(src, mask=src.split()[3])
+        else:
+            img = src.convert("RGB")
 
     # Limit the longest side.
     w, h = img.size

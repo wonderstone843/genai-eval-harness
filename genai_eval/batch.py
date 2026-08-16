@@ -19,6 +19,7 @@ import anthropic
 from . import graders as graders_mod
 from . import manifest as manifest_mod
 from .graders.base import MODEL, run_grader
+from .graders.base import _error as base_error
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
 MAX_WORKERS = int(os.environ.get("GENAI_EVAL_WORKERS", "4"))
@@ -35,17 +36,23 @@ def find_images(target: str) -> list:
     raise FileNotFoundError(f"No such image or directory: {target}")
 
 
-def run_batch(spec, images: list, progress=None) -> dict:
-    """Grade every image on every grader. Returns {image_path: [verdict, ...]}."""
+def run_batch(spec, images: list, progress=None, client=None) -> dict:
+    """Grade every image on every grader. Returns {image_path: [verdict, ...]}.
+
+    `client` is injectable so the batch logic can be tested without the API.
+    """
     graders = graders_mod.resolve(spec.graders)
-    client = anthropic.Anthropic()
+    client = client or anthropic.Anthropic()
     results = {img: [] for img in images}
     done = 0
     total = len(images) * len(graders)
 
     def grade(pair):
         image, grader = pair
-        return image, run_grader(grader, spec, image, client=client)
+        try:
+            return image, run_grader(grader, spec, image, client=client)
+        except Exception as e:  # noqa: BLE001 - one bad image must not kill the batch
+            return image, base_error(grader, f"Unhandled {type(e).__name__}: {e}")
 
     def drain(pairs):
         nonlocal done
@@ -58,11 +65,28 @@ def run_batch(spec, images: list, progress=None) -> dict:
                 if progress:
                     progress(done, total, image, verdict)
 
-    # Warm one cache entry per grader on the first image, then fan out.
-    first, rest = images[0], images[1:]
-    drain([(first, g) for g in graders])
+    # Warm one cache entry per grader, then fan out. The warm-up image has to be
+    # one that actually decodes: if it errors it never reaches the API, no cache
+    # entry is written, and the whole fan-out then runs cold.
+    first = _first_decodable(images)
+    rest = [i for i in images if i != first]
+    if first is not None:
+        drain([(first, g) for g in graders])
     drain([(img, g) for img in rest for g in graders])
     return results
+
+
+def _first_decodable(images: list):
+    """First image PIL can open, or None if none can."""
+    from PIL import Image
+    for path in images:
+        try:
+            with Image.open(path) as im:
+                im.verify()
+            return path
+        except Exception:  # noqa: BLE001 - unreadable images are graded (and failed) later
+            continue
+    return None
 
 
 def run(spec, target: str, out_path: str = None, progress=None) -> dict:

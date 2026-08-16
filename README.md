@@ -59,7 +59,21 @@ or an agent loop can gate on `failed == 0`. The manifest keeps the `batch` / `sp
 adds per-grader scores alongside rather than in place of them.
 
 Environment overrides: `GENAI_EVAL_MODEL` (default `claude-opus-5`), `GENAI_EVAL_EFFORT`
-(default `low`), `GENAI_EVAL_WORKERS` (default `4`).
+(default `low`), `GENAI_EVAL_WORKERS` (default `4`), `GENAI_EVAL_MAX_TOKENS` (default `4000`).
+
+## Tests
+
+```bash
+python -m unittest discover -s tests
+```
+
+27 tests, no API key needed and no network calls — the grader call is stubbed. They cover the
+things that fail silently rather than loudly: unreadable images, malformed verdicts, truncated
+responses, the pass/fail gate, manifest backward compatibility, and the prompt block ordering
+that caching depends on.
+
+A grader never raises. If it cannot produce a verdict it returns a critical failure, so one bad
+file cannot take down a batch and an API error can never be mistaken for a pass.
 
 ## Three things the first real run taught us
 
@@ -89,6 +103,12 @@ for the roadmap below: an unvalidated judge is not a quality gate, it is a confi
 The same run also surfaced that the reference cards in use are 205×500 thumbnails — too coarse
 to support judgments about jersey numbers or crest designs. The harness now warns about this
 before a run instead of producing weak findings after one.
+
+**4. Cache warm-up has to warm on an image that actually decodes.** The runner grades one image
+first to write a cache entry per grader, then fans the rest out to read it. If that first image
+is unreadable it fails before reaching the API, no entry is written, and the entire fan-out runs
+cold — measured as a 0% hit rate on a batch that should have been 30%. The failure is invisible
+in the results, because every image still gets graded correctly. It only shows up in the bill.
 
 ## Roadmap
 

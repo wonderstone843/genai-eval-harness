@@ -1,0 +1,13 @@
+{
+  "batch": "example_batch_2026-08-16",
+  "spec": "Two characters facing each other mid-action in a neon arena, wide shot, 16:9.",
+  "rules": "Hero wears the blue jacket with the number 07. Rival has a scar over the left eye. Numbers must be unique across characters. No invented logos.",
+  "style": "Clean anime illustration, high contrast, consistent line weight across the batch.",
+  "scene_type": "battle",
+  "references": [
+    "examples/refs/hero.png",
+    "examples/refs/rival.png"
+  ],
+  "graders": ["character", "anatomy", "adherence", "text"],
+  "pass_threshold": 0.7
+}

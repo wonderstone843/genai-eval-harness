@@ -5,6 +5,7 @@ whole point: a blended score hides which dimension is unreliable, and the
 judge-validation step (measuring graders against human labels) needs to
 attribute disagreement to a specific grader.
 """
+import json
 import os
 from dataclasses import dataclass
 
@@ -81,36 +82,54 @@ def _content(grader: Grader, spec, image_path: str) -> list:
 
 
 def run_grader(grader: Grader, spec, image_path: str, client=None) -> dict:
-    """Score one image on one dimension. Returns a verdict dict."""
+    """Score one image on one dimension. Returns a verdict dict.
+
+    Never raises. A grader that cannot produce a verdict returns a critical
+    failure instead, so one unreadable file cannot take down a whole batch.
+    """
     client = client or anthropic.Anthropic()
+
+    # Image decoding happens here, so a truncated or mislabelled file surfaces
+    # as a failed image rather than an exception out of the thread pool.
+    try:
+        content = _content(grader, spec, image_path)
+    except FileNotFoundError:
+        return _error(grader, f"Image not found: {image_path}")
+    except OSError as e:
+        return _error(grader, f"Could not read image ({type(e).__name__}): {e}")
+
     try:
         msg = client.messages.create(
             model=MODEL,
             max_tokens=MAX_TOKENS,
             thinking={"type": "adaptive"},
             output_config={"effort": EFFORT, "format": {"type": "json_schema", "schema": VERDICT_SCHEMA}},
-            messages=[{"role": "user", "content": _content(grader, spec, image_path)}],
+            messages=[{"role": "user", "content": content}],
         )
     except anthropic.APIError as e:
         return _error(grader, f"API call failed: {e}")
 
     if msg.stop_reason == "refusal":
         return _error(grader, "Model declined to review this image.")
+    if msg.stop_reason == "max_tokens":
+        return _error(grader, "Verdict truncated at max_tokens; raise GENAI_EVAL_MAX_TOKENS.")
 
-    import json
     text = next((b.text for b in msg.content if b.type == "text"), None)
     if not text:
         return _error(grader, f"No verdict returned (stop_reason={msg.stop_reason}).")
     try:
         data = json.loads(text)
-    except json.JSONDecodeError:
-        return _error(grader, "Verdict was not valid JSON.")
+        score, critical = data["score"], data["critical"]
+    except (json.JSONDecodeError, KeyError, TypeError) as e:
+        return _error(grader, f"Malformed verdict ({type(e).__name__}): {text[:200]}")
+    if not isinstance(score, (int, float)) or isinstance(score, bool):
+        return _error(grader, f"Verdict score was not a number: {score!r}")
 
     usage = msg.usage
     return {
         "grader": grader.name,
-        "score": max(0, min(100, data["score"])) / 100,
-        "critical": bool(data["critical"]),
+        "score": max(0, min(100, score)) / 100,
+        "critical": bool(critical),
         "issues": list(data.get("issues") or []),
         "notes": data.get("notes", ""),
         "errored": False,

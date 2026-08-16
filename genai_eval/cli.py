@@ -4,6 +4,7 @@
     genai-eval graders
 """
 import argparse
+import json
 import sys
 
 from . import graders as graders_mod
@@ -37,11 +38,21 @@ def main(argv=None) -> int:
             print(f"{name:<12} {g.dimension}")
         return 0
 
-    spec = BatchSpec.load(args.spec)
-    for w in spec.reference_warnings():
-        print(f"warning: {w}", file=sys.stderr)
-    man = batch.run(spec, args.images, out_path=args.out,
-                    progress=None if args.quiet else _progress)
+    try:
+        spec = BatchSpec.load(args.spec)
+        for w in spec.reference_warnings():
+            print(f"warning: {w}", file=sys.stderr)
+        man = batch.run(spec, args.images, out_path=args.out,
+                        progress=None if args.quiet else _progress)
+    except FileNotFoundError as e:
+        print(f"error: {e.filename or e}", file=sys.stderr)
+        return 2
+    except (ValueError, json.JSONDecodeError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("\ninterrupted; no manifest written", file=sys.stderr)
+        return 130
     if not args.quiet:
         print(file=sys.stderr)
     print(summarize(man))
