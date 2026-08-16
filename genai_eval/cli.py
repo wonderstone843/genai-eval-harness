@@ -1,0 +1,54 @@
+"""genai-eval — run the graders over a batch and write qa_manifest.json.
+
+    genai-eval run IMAGES_DIR --spec spec.json
+    genai-eval graders
+"""
+import argparse
+import sys
+
+from . import graders as graders_mod
+from . import batch
+from .manifest import summarize
+from .spec import BatchSpec
+
+
+def _progress(done, total, image, verdict):
+    mark = "!" if verdict["critical"] else "."
+    print(f"\r  [{done}/{total}] {mark}", end="", flush=True, file=sys.stderr)
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="genai-eval", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    run = sub.add_parser("run", help="grade a batch of images")
+    run.add_argument("images", help="directory of images, or a single image")
+    run.add_argument("--spec", required=True, help="path to a batch spec JSON file")
+    run.add_argument("--out", help="manifest path (default: qa_manifest.json beside the images)")
+    run.add_argument("--quiet", action="store_true")
+
+    sub.add_parser("graders", help="list built-in graders")
+
+    args = parser.parse_args(argv)
+
+    if args.cmd == "graders":
+        for name, g in sorted(graders_mod.BUILTIN.items()):
+            print(f"{name:<12} {g.dimension}")
+        return 0
+
+    spec = BatchSpec.load(args.spec)
+    for w in spec.reference_warnings():
+        print(f"warning: {w}", file=sys.stderr)
+    man = batch.run(spec, args.images, out_path=args.out,
+                    progress=None if args.quiet else _progress)
+    if not args.quiet:
+        print(file=sys.stderr)
+    print(summarize(man))
+    print(f"\nmanifest: {man['_path']}")
+    # Non-zero exit when the batch is not clean, so a /goal loop or CI can gate on it.
+    return 1 if man["failed"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
