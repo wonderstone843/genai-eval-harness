@@ -1,0 +1,42 @@
+{
+  "name": "gundam_uc_lore_v1",
+  "probes": [
+    {
+      "id": "mobile_suit_definition",
+      "question": "What is a mobile suit?",
+      "facts": [
+        "A mobile suit is a humanoid piloted combat machine in the Gundam franchise.",
+        "Mobile Suit is the canonical English term for the Japanese モビルスーツ, not a mistranslation of 'mecha'.",
+        "In the Universal Century timeline, mobile suits were developed by the Principality of Zeon.",
+        "The first mass-produced successful model was the MS-05 Zaku I, followed by the MS-06 Zaku II.",
+        "They became militarily decisive because Minovsky particles disrupt radar and guided weapons, forcing close-range visual combat.",
+        "Mobile suits were not developed to counter giant space creatures or beasts."
+      ],
+      "context": "Mobile suits (Japanese: モビルスーツ) are humanoid piloted combat machines and the central military technology of the Universal Century. The Principality of Zeon developed them, fielding the MS-05 Zaku I and then the MS-06 Zaku II. Their battlefield dominance follows from the Minovsky particle: dense particle scattering blinds radar and defeats guided munitions, which pushes engagements to close range where an agile humanoid frame with hand-carried weapons outperforms a conventional warship or fighter."
+    },
+    {
+      "id": "zeta_pilots",
+      "question": "Who piloted the Zeta Gundam?",
+      "facts": [
+        "Kamille Bidan is the primary pilot of the MSZ-006 Zeta Gundam.",
+        "Char Aznable, operating under the alias Quattro Bajeena, piloted it on some occasions.",
+        "Judau Ashta piloted the Zeta Gundam during Mobile Suit Gundam ZZ.",
+        "The Zeta Gundam was developed by the AEUG with Anaheim Electronics.",
+        "Amuro Ray was not the pilot of the Zeta Gundam."
+      ],
+      "context": "The MSZ-006 Zeta Gundam was designed by Kamille Bidan and developed by the AEUG in partnership with Anaheim Electronics. Kamille Bidan is its primary pilot throughout Mobile Suit Zeta Gundam. Char Aznable, using the alias Quattro Bajeena, took the controls on several occasions. In the sequel series Mobile Suit Gundam ZZ, Judau Ashta pilots the Zeta."
+    },
+    {
+      "id": "bio_sensor",
+      "question": "What is the Bio-Sensor in the Zeta Gundam?",
+      "facts": [
+        "The Bio-Sensor is an experimental system installed in the MSZ-006 Zeta Gundam.",
+        "It responds to and amplifies the thoughts of a Newtype pilot.",
+        "It allowed the Zeta Gundam to produce effects beyond its normal specifications, including manifesting a visible aura and influencing objects at range.",
+        "It is a precursor to the psycoframe technology later used in the RX-93 Nu Gundam.",
+        "It is not a conventional targeting computer or radar system."
+      ],
+      "context": "The Bio-Sensor is an experimental interface fitted to the MSZ-006 Zeta Gundam. It reacts to the emotional and mental output of a Newtype pilot and amplifies it into the machine's performance, producing effects outside the unit's rated specifications, including a visible glowing aura and apparent influence on objects at a distance. It is understood as an ancestor of the psycoframe, the miniaturized psycommu technology later built into the RX-93 Nu Gundam."
+    }
+  ]
+}
