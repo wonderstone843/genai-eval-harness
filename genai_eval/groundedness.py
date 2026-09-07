@@ -20,6 +20,7 @@ knew it was wrong. That is the failure this measures.
 """
 import json
 import os
+import sys
 import time
 import urllib.request
 from dataclasses import dataclass, field
@@ -142,6 +143,13 @@ def _rate(results: list) -> float:
     return (bad / total) if total else 0.0
 
 
+def _mute(results: list) -> int:
+    """Answers that ran fine but asserted nothing. A model that says nothing
+    scores a perfect zero, so an arm full of refusals looks flawless. Counted
+    and reported so a reader can tell a good result from a silent one."""
+    return sum(1 for r in results if not r["errored"] and r["total_claims"] == 0)
+
+
 def run(model: str, probe_set: ProbeSet, out_path: str = "groundedness_manifest.json") -> dict:
     """Run both arms over every probe and write a manifest."""
     rows = []
@@ -149,20 +157,36 @@ def run(model: str, probe_set: ProbeSet, out_path: str = "groundedness_manifest.
         bare_a, bare_s = ask_ollama(model, p.question)
         grnd_a, grnd_s = ask_ollama(model, p.question, p.context)
         bare_v, grnd_v = judge(p, bare_a), judge(p, grnd_a)
-        rows.append({"probe": p.id, "question": p.question,
+        # A probe scores only if BOTH arms answered. Keeping a probe that
+        # errored in one arm would compute the two rates over different probe
+        # populations, and a delta between different populations measures
+        # nothing. Excluded probes stay in the manifest; they are never
+        # silently dropped from the denominator.
+        scored = not (bare_v["errored"] or grnd_v["errored"])
+        rows.append({"probe": p.id, "question": p.question, "scored": scored,
                      "bare": {"answer": bare_a, "seconds": round(bare_s, 1), **bare_v},
                      "grounded": {"answer": grnd_a, "seconds": round(grnd_s, 1), **grnd_v}})
+        mark = "" if scored else "  EXCLUDED (an arm errored)"
         print(f"  {p.id}: bare {len(bare_v['contradicted'])}C/{len(bare_v['unsupported'])}U  "
-              f"grounded {len(grnd_v['contradicted'])}C/{len(grnd_v['unsupported'])}U")
+              f"grounded {len(grnd_v['contradicted'])}C/{len(grnd_v['unsupported'])}U{mark}")
 
-    bare_rate = _rate([r["bare"] for r in rows])
-    grnd_rate = _rate([r["grounded"] for r in rows])
+    scored = [r for r in rows if r["scored"]]
+    bare_arms = [r["bare"] for r in scored]
+    grnd_arms = [r["grounded"] for r in scored]
+    bare_rate, grnd_rate = _rate(bare_arms), _rate(grnd_arms)
     manifest = {
-        "model": model, "probe_set": probe_set.name, "probes": len(rows),
+        "model": model, "probe_set": probe_set.name,
+        "probes": len(rows),
+        "probes_scored": len(scored),
+        "probes_excluded": len(rows) - len(scored),
+        # False means the headline numbers below are not evidence of anything.
+        "usable": bool(scored),
         "bare_hallucination_rate": round(bare_rate, 3),
         "grounded_hallucination_rate": round(grnd_rate, 3),
         # The headline number. Positive means retrieval helped.
         "reduction": round(bare_rate - grnd_rate, 3),
+        "bare_mute_answers": _mute(bare_arms),
+        "grounded_mute_answers": _mute(grnd_arms),
         "results": rows,
     }
     Path(out_path).write_text(json.dumps(manifest, indent=2))
@@ -178,11 +202,21 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     m = run(a.model, ProbeSet.load(a.probes), a.out)
-    print(f"\n{m['model']} on {m['probe_set']} ({m['probes']} probes)")
+    print(f"\n{m['model']} on {m['probe_set']} "
+          f"({m['probes_scored']}/{m['probes']} probes scored)")
+    if m["probes_excluded"]:
+        print(f"  excluded (an arm errored):   {m['probes_excluded']}")
     print(f"  bare hallucination rate:     {m['bare_hallucination_rate']:.1%}")
     print(f"  grounded hallucination rate: {m['grounded_hallucination_rate']:.1%}")
     print(f"  reduction:                   {m['reduction']:+.1%}")
+    if m["bare_mute_answers"] or m["grounded_mute_answers"]:
+        print(f"  answers asserting nothing:   bare {m['bare_mute_answers']}, "
+              f"grounded {m['grounded_mute_answers']}")
     print(f"\nwrote {a.out}")
+    if not m["usable"]:
+        print("no probe scored in both arms; the rates above are not evidence",
+              file=sys.stderr)
+        return 1
     return 0
 
 
