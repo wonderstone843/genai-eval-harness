@@ -1,7 +1,7 @@
 """Groundedness eval — does retrieval actually reduce hallucination, and by how much?
 
-SKETCH. Self-contained on purpose: the image graders own their own pipeline and
-this is a different axis (text claims, not pixels), so nothing here touches them.
+Self-contained on purpose: the image graders own their own pipeline and this is
+a different axis (text claims, not pixels), so nothing here touches them.
 
 The claim "grounding beats model recall" is the easiest thing in AI to assert and
 the rarest thing to measure. This runs the SAME probe set twice against the SAME

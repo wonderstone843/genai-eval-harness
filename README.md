@@ -61,13 +61,48 @@ adds per-grader scores alongside rather than in place of them.
 Environment overrides: `GENAI_EVAL_MODEL` (default `claude-opus-5`), `GENAI_EVAL_EFFORT`
 (default `low`), `GENAI_EVAL_WORKERS` (default `4`), `GENAI_EVAL_MAX_TOKENS` (default `4000`).
 
+## Groundedness: does retrieval actually help, and by how much
+
+A second axis, text claims rather than pixels. "Grounding beats model recall" is the easiest
+thing in AI to assert and the rarest thing to measure.
+
+```bash
+genai-eval ground qwen3.5-9b-abliterated:latest --probes examples/groundedness_probes_gundam.json
+```
+
+Runs the same probe set twice against the same local model, once on bare recall and once with
+reference text injected, and reports the difference. The judge scores atomic claims rather than
+assigning a quality score, and never sees which arm produced an answer — told which run is the
+grounded one, a judge will find the improvement it was told to expect.
+
+**Why the delta and not an absolute hallucination rate.** An absolute rate depends entirely on
+how hard the probes are, which makes it unfalsifiable across probe sets. The delta is the part
+that survives a change of subject matter.
+
+**Why a probe scores only if both arms answered.** An errored answer has no claims, so it used
+to fall out of both the numerator and the denominator without a trace. When the bare arm
+errored on a probe the grounded arm answered, the two rates were computed over different probe
+populations — and on the test case now pinned in the suite, that reported a 42-point
+improvement from a run where grounding changed nothing. Excluded probes stay in the manifest
+and are counted in `probes_excluded`. `usable: false` marks a run where nothing scored, and the
+CLI exits non-zero on it.
+
+The manifest also counts answers that ran fine but asserted nothing. A model that says nothing
+hallucinates nothing and scores a perfect zero, so an arm full of refusals is otherwise
+indistinguishable from an arm that was right.
+
+Needs a local [ollama](https://ollama.com) host (`OLLAMA_URL`, default `localhost:11434`) and
+an `ANTHROPIC_API_KEY` for the judge. **Not yet validated against a human reviewer** — the same
+caveat in Status applies here, and more sharply, since a probe set of three is a demo and not a
+measurement.
+
 ## Tests
 
 ```bash
 python -m unittest discover -s tests
 ```
 
-27 tests, no API key needed and no network calls — the grader call is stubbed. They cover the
+41 tests, no API key needed and no network calls — the grader call is stubbed. They cover the
 things that fail silently rather than loudly: unreadable images, malformed verdicts, truncated
 responses, the pass/fail gate, manifest backward compatibility, and the prompt block ordering
 that caching depends on.
