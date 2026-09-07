@@ -1,0 +1,38 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The floor declared in pyproject and a current release. If the floor
+        # breaks, requires-python is wrong and installs will fail for users.
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      # Installs from pyproject rather than a requirements file, so a broken
+      # package definition fails here instead of on a user's machine.
+      - name: Install
+        run: pip install -e .
+
+      # No ANTHROPIC_API_KEY is set on purpose. Every test stubs the network,
+      # and a suite that quietly needs a key is a suite that cannot run in CI.
+      - name: Test
+        run: python -m unittest discover -s tests -v
+
+      - name: CLI is wired up
+        run: |
+          genai-eval --help
+          genai-eval graders
+          genai-eval ground --help
