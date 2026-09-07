@@ -2,6 +2,7 @@
 
     genai-eval run IMAGES_DIR --spec spec.json
     genai-eval graders
+    genai-eval ground MODEL --probes probes.json
 """
 import argparse
 import json
@@ -31,12 +32,23 @@ def main(argv=None) -> int:
 
     sub.add_parser("graders", help="list built-in graders")
 
+    ground = sub.add_parser("ground", help="measure whether grounding reduces hallucination")
+    ground.add_argument("model", help="ollama model tag, e.g. qwen3.5-9b-abliterated:latest")
+    ground.add_argument("--probes", required=True, help="probe set JSON")
+    ground.add_argument("--out", default="groundedness_manifest.json")
+
     args = parser.parse_args(argv)
 
     if args.cmd == "graders":
         for name, g in sorted(graders_mod.BUILTIN.items()):
             print(f"{name:<12} {g.dimension}")
         return 0
+
+    if args.cmd == "ground":
+        # Imported here so `graders` and `run` do not pay for it, and so a
+        # missing ollama host only affects the subcommand that needs one.
+        from . import groundedness
+        return groundedness.main([args.model, "--probes", args.probes, "--out", args.out])
 
     try:
         spec = BatchSpec.load(args.spec)
